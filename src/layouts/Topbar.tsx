@@ -3,16 +3,8 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { useAuth } from '@/context/AuthContext';
 import { initials } from '@/lib/format';
-import type { AdminRole } from '@/types/auth';
+import { primaryRoleLabel } from '@/services/auth.mapper';
 import styles from './Topbar.module.css';
-
-const ROLE_LABEL: Record<AdminRole, string> = {
-  SUPER_ADMIN: 'Super Admin',
-  ADMIN: 'Admin',
-  BRANCH_MANAGER: 'Branch Manager',
-  KYC_REVIEWER: 'KYC Reviewer',
-  VIEWER: 'Viewer',
-};
 
 export function Topbar({ onMenu }: { onMenu: () => void }) {
   const { user, logout } = useAuth();
@@ -47,7 +39,7 @@ export function Topbar({ onMenu }: { onMenu: () => void }) {
     navigate('/login', { replace: true });
   };
 
-  const roleLabel = user ? ROLE_LABEL[user.role] ?? user.role : '';
+  const roleLabel = user ? primaryRoleLabel(user.roles) : '';
 
   return (
     <header className={styles.topbar}>
@@ -93,6 +85,7 @@ export function Topbar({ onMenu }: { onMenu: () => void }) {
               <div className={styles.menuHead}>
                 <strong>{user?.name}</strong>
                 <span>{user?.email}</span>
+                {user?.employeeId && <span>{user.employeeId}</span>}
               </div>
               <Link to="/settings" role="menuitem" className={styles.menuItem} onClick={() => setMenuOpen(false)}>
                 <UserRound size={16} /> My profile

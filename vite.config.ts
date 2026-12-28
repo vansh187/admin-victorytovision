@@ -20,8 +20,9 @@ export default defineConfig(({ mode }) => {
       // Proxy API calls in dev so the backend does not need CORS for localhost.
       proxy: {
         '/api': {
-          target: env.VITE_API_PROXY_TARGET || 'http://localhost:8080',
+          target: env.VITE_API_PROXY_TARGET || 'https://victorytovisionbackend.onrender.com',
           changeOrigin: true,
+          secure: true,
         },
       },
     },

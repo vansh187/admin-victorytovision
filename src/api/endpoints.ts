@@ -1,16 +1,27 @@
-/** Single place to update paths when the backend contract changes. */
+/**
+ * Paths relative to VITE_API_BASE_URL (/api/v1).
+ * Source of truth: https://victorytovisionbackend.onrender.com/docs
+ */
 export const endpoints = {
-  auth: {
-    login: '/auth/login',
-    signup: '/auth/signup',
-    me: '/auth/me',
-    logout: '/auth/logout',
+  health: '/health',
+  adminAuth: {
+    signup: '/admin/auth/signup',
+    login: '/admin/auth/login',
+    me: '/admin/auth/me',
+    logout: '/admin/auth/logout',
   },
+  adminStaff: {
+    list: '/admin/staff',
+    approve: (staffId: string) => `/admin/staff/${encodeURIComponent(staffId)}/approve`,
+    reject: (staffId: string) => `/admin/staff/${encodeURIComponent(staffId)}/reject`,
+  },
+  // NOT YET ON THE BACKEND: the dashboard runs on mocks (VITE_MOCK_DASHBOARD=true) until these exist.
+  // Placeholder paths; align with the backend once they are built.
   dashboard: {
-    summary: '/dashboard/summary',
-    loanApplications: '/dashboard/loan-applications',
-    disbursements: '/dashboard/disbursements',
-    kycQueue: '/kyc/queue',
+    summary: '/admin/dashboard/summary',
+    loanApplications: '/admin/dashboard/loan-applications',
+    disbursements: '/admin/dashboard/disbursements',
+    kycQueue: '/admin/kyc/queue',
+    branches: '/admin/branches',
   },
-  branches: '/branches',
 } as const;

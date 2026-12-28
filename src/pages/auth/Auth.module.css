@@ -31,3 +31,21 @@
 @media (max-width: 480px) {
   .row, .checks { grid-template-columns: 1fr; }
 }
+.alertWarning { background: var(--amber-50); color: #92400e; border: 1px solid #fde68a; }
+.alertSuccess { background: var(--green-50); color: #166534; border: 1px solid #bbf7d0; }
+.alertTitle { display: block; font-weight: 600; margin-bottom: 2px; }
+.slowHint { margin-top: -8px; text-align: center; font-size: 12.5px; color: var(--muted); animation: fade-in 0.2s ease-out; }
+
+/* Signup success */
+.done { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 12px; }
+.doneIcon { display: grid; place-items: center; width: 64px; height: 64px; border-radius: 50%; background: var(--green-50); color: var(--green-600); }
+.done h1 { font-size: 24px; font-weight: 700; letter-spacing: -0.02em; }
+.done p { color: var(--muted); max-width: 360px; }
+.doneCard {
+  width: 100%; text-align: left; margin: 8px 0; padding: 14px 16px;
+  border: 1px solid var(--border); border-radius: 10px; background: #f8fafc;
+  display: grid; grid-template-columns: auto 1fr; gap: 6px 16px; font-size: 13px;
+}
+.doneCard dt { color: var(--muted); }
+.doneCard dd { margin: 0; font-weight: 600; color: var(--text-2); word-break: break-all; }
+.done a:hover { text-decoration: none; }

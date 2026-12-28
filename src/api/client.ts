@@ -1,5 +1,5 @@
 import { env } from '@/config/env';
-import { ApiError } from './errors';
+import { ApiError, type ApiErrorDetail } from './errors';
 import { session } from './session';
 
 type Query = Record<string, string | number | boolean | undefined | null>;
@@ -15,9 +15,9 @@ export interface RequestOptions {
   headers?: Record<string, string>;
 }
 
-/** Called on any 401 so the app can sign the user out (wired up in AuthProvider). */
-let onUnauthorized: (() => void) | null = null;
-export function setUnauthorizedHandler(handler: (() => void) | null) {
+/** Called on any 401 from an authenticated call so the app can sign the user out (wired up in AuthProvider). */
+let onUnauthorized: ((error: ApiError) => void) | null = null;
+export function setUnauthorizedHandler(handler: ((error: ApiError) => void) | null) {
   onUnauthorized = handler;
 }
 
@@ -46,10 +46,38 @@ async function parseBody(res: Response): Promise<unknown> {
   }
 }
 
+/** Backend error envelope: { success: false, error: { code, message, details[] } } */
+interface ErrorEnvelope {
+  success?: false;
+  error?: { code?: string; message?: string; details?: ApiErrorDetail[] };
+}
+
+function toApiError(res: Response, data: unknown): ApiError {
+  const err = (data && typeof data === 'object' ? (data as ErrorEnvelope).error : undefined) ?? undefined;
+  if (err?.message) {
+    return new ApiError(err.message, {
+      kind: 'http',
+      status: res.status,
+      code: err.code,
+      details: Array.isArray(err.details) ? err.details : [],
+      fromServer: true,
+    });
+  }
+  // Non-envelope failures: proxy/gateway errors, HTML error pages, etc.
+  return new ApiError(res.statusText || `HTTP ${res.status}`, { kind: 'http', status: res.status });
+}
+
+/** Success envelope: { success: true, data } → data */
+function unwrap<T>(data: unknown): T {
+  if (data && typeof data === 'object' && 'data' in data && (data as { success?: unknown }).success !== false) {
+    return (data as { data: T }).data;
+  }
+  return data as T;
+}
+
 /**
- * Thin fetch wrapper: base URL, auth header, timeout, caller cancellation, and
- * normalized errors. Adjust `unwrap`/error parsing below once the backend's
- * response envelope is final.
+ * Thin fetch wrapper: base URL, auth header, timeout, caller cancellation, envelope
+ * unwrapping and normalized errors.
  */
 export async function request<T>(path: string, opts: RequestOptions = {}): Promise<T> {
   const { method = 'GET', query, body, signal, timeoutMs = env.apiTimeoutMs, auth = true, headers = {} } = opts;
@@ -61,6 +89,7 @@ export async function request<T>(path: string, opts: RequestOptions = {}): Promi
     controller.abort();
   }, timeoutMs);
   const onCallerAbort = () => controller.abort();
+  if (signal?.aborted) controller.abort();
   signal?.addEventListener('abort', onCallerAbort, { once: true });
 
   const finalHeaders: Record<string, string> = { Accept: 'application/json', ...headers };
@@ -88,39 +117,20 @@ export async function request<T>(path: string, opts: RequestOptions = {}): Promi
   const data = await parseBody(res);
 
   if (!res.ok) {
-    const payload = (data && typeof data === 'object' ? data : {}) as {
-      message?: string;
-      error?: string;
-      code?: string;
-      errors?: Record<string, string>;
-    };
-    if (res.status === 401 && auth) onUnauthorized?.();
-    throw new ApiError(payload.message ?? payload.error ?? res.statusText ?? 'Request failed', {
-      kind: 'http',
-      status: res.status,
-      code: payload.code,
-      fieldErrors: payload.errors,
-    });
+    const error = toApiError(res, data);
+    if (res.status === 401 && token) onUnauthorized?.(error);
+    throw error;
   }
 
   return unwrap<T>(data);
 }
 
-/** If the backend wraps responses as { data: ... }, return the inner payload. */
-function unwrap<T>(data: unknown): T {
-  if (data && typeof data === 'object' && 'data' in data && Object.keys(data).length <= 3) {
-    return (data as { data: T }).data;
-  }
-  return data as T;
-}
+type Opts = Omit<RequestOptions, 'method' | 'body'>;
 
 export const api = {
-  get: <T>(path: string, opts?: Omit<RequestOptions, 'method' | 'body'>) => request<T>(path, { ...opts, method: 'GET' }),
-  post: <T>(path: string, body?: unknown, opts?: Omit<RequestOptions, 'method' | 'body'>) =>
-    request<T>(path, { ...opts, method: 'POST', body }),
-  put: <T>(path: string, body?: unknown, opts?: Omit<RequestOptions, 'method' | 'body'>) =>
-    request<T>(path, { ...opts, method: 'PUT', body }),
-  patch: <T>(path: string, body?: unknown, opts?: Omit<RequestOptions, 'method' | 'body'>) =>
-    request<T>(path, { ...opts, method: 'PATCH', body }),
-  delete: <T>(path: string, opts?: Omit<RequestOptions, 'method' | 'body'>) => request<T>(path, { ...opts, method: 'DELETE' }),
+  get: <T>(path: string, opts?: Opts) => request<T>(path, { ...opts, method: 'GET' }),
+  post: <T>(path: string, body?: unknown, opts?: Opts) => request<T>(path, { ...opts, method: 'POST', body }),
+  put: <T>(path: string, body?: unknown, opts?: Opts) => request<T>(path, { ...opts, method: 'PUT', body }),
+  patch: <T>(path: string, body?: unknown, opts?: Opts) => request<T>(path, { ...opts, method: 'PATCH', body }),
+  delete: <T>(path: string, opts?: Opts) => request<T>(path, { ...opts, method: 'DELETE' }),
 };

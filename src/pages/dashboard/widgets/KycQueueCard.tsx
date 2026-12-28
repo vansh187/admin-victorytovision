@@ -26,7 +26,7 @@ export function KycQueueCard({ filters }: { filters: DashboardFilters }) {
       }
       bodyClassName={styles.tableBody}
       footer={
-        env.useMocks ? (
+        env.mocks.dashboard ? (
           <span className={styles.footNote}>
             <Info size={14} /> Sample data for presentation only
           </span>

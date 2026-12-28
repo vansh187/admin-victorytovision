@@ -4,6 +4,9 @@ const KEY = 'vtv.admin.session';
 
 export interface StoredSession {
   token: string;
+  /** ISO timestamp from the login response; the token is useless after this. */
+  expiresAt: string;
+  sessionId: string;
   user: User;
 }
 
@@ -14,12 +17,22 @@ export interface StoredSession {
  */
 let memory: StoredSession | null | undefined;
 
+const isExpired = (s: StoredSession) => {
+  const t = Date.parse(s.expiresAt);
+  return Number.isFinite(t) && t <= Date.now();
+};
+
 function read(storage: Storage): StoredSession | null {
   try {
     const raw = storage.getItem(KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as StoredSession;
-    return parsed?.token && parsed?.user ? parsed : null;
+    if (!parsed?.token || !parsed?.user || !parsed?.expiresAt) return null;
+    if (isExpired(parsed)) {
+      storage.removeItem(KEY);
+      return null;
+    }
+    return parsed;
   } catch {
     return null; // storage blocked or corrupted JSON: treat as signed out
   }
@@ -28,10 +41,18 @@ function read(storage: Storage): StoredSession | null {
 export const session = {
   get(): StoredSession | null {
     if (memory === undefined) memory = read(localStorage) ?? read(sessionStorage);
-    return memory;
+    if (memory && isExpired(memory)) this.clear();
+    return memory ?? null;
   },
   getToken(): string | null {
     return this.get()?.token ?? null;
+  },
+  /** Milliseconds until the token expires (null when signed out). */
+  msUntilExpiry(): number | null {
+    const s = this.get();
+    if (!s) return null;
+    const t = Date.parse(s.expiresAt);
+    return Number.isFinite(t) ? t - Date.now() : null;
   },
   set(value: StoredSession, remember: boolean) {
     memory = value;
@@ -46,7 +67,12 @@ export const session = {
   updateUser(user: User) {
     const current = this.get();
     if (!current) return;
-    const remembered = read(localStorage) !== null;
+    let remembered = false;
+    try {
+      remembered = localStorage.getItem(KEY) !== null;
+    } catch {
+      /* ignore */
+    }
     this.set({ ...current, user }, remembered);
   },
   clear() {

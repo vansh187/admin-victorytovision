@@ -4,36 +4,59 @@ import { setUnauthorizedHandler } from '@/api/client';
 import { ApiError } from '@/api/errors';
 import { session } from '@/api/session';
 import { authService } from '@/services/auth.service';
-import type { LoginPayload, SignupPayload, User } from '@/types/auth';
+import type { LoginPayload, SignupPayload, SignupResult, User } from '@/types/auth';
 
 interface AuthContextValue {
   user: User | null;
   isAuthenticated: boolean;
+  /** Why the user was signed out without asking (expired token, suspended account…), shown on the login screen. */
+  signOutReason: string | null;
+  clearSignOutReason: () => void;
   login: (payload: LoginPayload) => Promise<User>;
-  signup: (payload: SignupPayload) => Promise<User>;
+  /** Creates an account that must be approved by an ADMIN. Does NOT sign the user in. */
+  signup: (payload: SignupPayload) => Promise<SignupResult>;
   logout: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
+const EXPIRED_MSG = 'Your session has expired. Please sign in again.';
+// setTimeout overflows above ~24.8 days.
+const MAX_TIMEOUT = 2_147_483_647;
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
-  // Restored synchronously from storage: no loading screen on refresh.
+  // Restored synchronously from storage (expired sessions are dropped): no loading screen on refresh.
   const [user, setUser] = useState<User | null>(() => session.get()?.user ?? null);
+  const [signOutReason, setSignOutReason] = useState<string | null>(null);
 
-  const clearLocal = useCallback(() => {
-    session.clear();
-    queryClient.clear();
-    setUser(null);
-  }, [queryClient]);
+  const endSession = useCallback(
+    (reason: string | null) => {
+      session.clear();
+      queryClient.clear();
+      setUser(null);
+      setSignOutReason(reason);
+    },
+    [queryClient],
+  );
 
-  // Any 401 from the API ends the session.
+  // Any 401 from an authenticated API call ends the session.
   useEffect(() => {
-    setUnauthorizedHandler(clearLocal);
+    setUnauthorizedHandler(() => endSession(EXPIRED_MSG));
     return () => setUnauthorizedHandler(null);
-  }, [clearLocal]);
+  }, [endSession]);
 
-  // Revalidate the stored user in the background (never blocks rendering).
+  // Sign out exactly when the token expires, even if the user is idle on a page.
+  useEffect(() => {
+    if (!user) return;
+    const ms = session.msUntilExpiry();
+    if (ms === null) return;
+    const t = setTimeout(() => endSession(EXPIRED_MSG), Math.min(Math.max(ms, 0), MAX_TIMEOUT));
+    return () => clearTimeout(t);
+  }, [user, endSession]);
+
+  // Revalidate the stored profile in the background (never blocks rendering): picks up role changes,
+  // and signs out suspended/closed accounts.
   useEffect(() => {
     if (!session.getToken()) return;
     const controller = new AbortController();
@@ -44,34 +67,36 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setUser(fresh);
       })
       .catch((err) => {
-        if (err instanceof ApiError && err.isUnauthorized) clearLocal();
-        // Network errors: keep the cached session; requests will retry.
+        if (err instanceof ApiError && err.status === 403) endSession(err.fromServer ? err.message : 'Your account is no longer active.');
+        // 401 is already handled by the unauthorized handler. Network errors: keep the cached session.
       });
     return () => controller.abort();
-  }, [clearLocal]);
+  }, [endSession]);
 
-  const login = useCallback(async (payload: LoginPayload) => {
-    const res = await authService.login(payload);
-    session.set(res, payload.remember);
-    setUser(res.user);
-    return res.user;
-  }, []);
+  const login = useCallback(
+    async ({ remember, ...creds }: LoginPayload) => {
+      const res = await authService.login({ ...creds, remember });
+      session.set({ token: res.token, expiresAt: res.expiresAt, sessionId: res.sessionId, user: res.user }, remember);
+      queryClient.clear(); // never show a previous user's cached data
+      setSignOutReason(null);
+      setUser(res.user);
+      return res.user;
+    },
+    [queryClient],
+  );
 
-  const signup = useCallback(async (payload: SignupPayload) => {
-    const res = await authService.signup(payload);
-    session.set(res, true);
-    setUser(res.user);
-    return res.user;
-  }, []);
+  const signup = useCallback((payload: SignupPayload) => authService.signup(payload), []);
 
   const logout = useCallback(async () => {
     await authService.logout();
-    clearLocal();
-  }, [clearLocal]);
+    endSession(null);
+  }, [endSession]);
+
+  const clearSignOutReason = useCallback(() => setSignOutReason(null), []);
 
   const value = useMemo(
-    () => ({ user, isAuthenticated: user !== null, login, signup, logout }),
-    [user, login, signup, logout],
+    () => ({ user, isAuthenticated: user !== null, signOutReason, clearSignOutReason, login, signup, logout }),
+    [user, signOutReason, clearSignOutReason, login, signup, logout],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

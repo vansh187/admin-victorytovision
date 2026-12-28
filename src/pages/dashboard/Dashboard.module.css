@@ -2,7 +2,11 @@
 
 /* ---------- Header & filters ---------- */
 .header { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
-.header h1 { font-size: 24px; font-weight: 700; letter-spacing: -0.02em; }
+.header h1 { font-size: 24px; font-weight: 700; letter-spacing: -0.02em; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.sampleBadge {
+  font-size: 11.5px; font-weight: 600; letter-spacing: 0; padding: 3px 9px; border-radius: 999px;
+  background: var(--amber-50); color: var(--amber-600); border: 1px solid #fde68a; cursor: help;
+}
 .header p { color: var(--muted); margin-top: 2px; }
 .filters { display: flex; gap: 10px; flex-wrap: wrap; }
 .select {

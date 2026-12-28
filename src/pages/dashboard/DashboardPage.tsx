@@ -1,3 +1,4 @@
+import { env } from '@/config/env';
 import { useDashboardFilters } from '@/hooks/useDashboard';
 import { DashboardFilterBar } from './DashboardFilterBar';
 import { WidgetBoundary } from './WidgetBoundary';
@@ -16,7 +17,14 @@ export default function DashboardPage() {
     <div className={styles.page}>
       <header className={styles.header}>
         <div>
-          <h1>Admin CRM Dashboard</h1>
+          <h1>
+            Admin CRM Dashboard
+            {env.mocks.dashboard && (
+              <span className={styles.sampleBadge} title="Dashboard APIs are not live yet. Figures are sample data.">
+                Sample data
+              </span>
+            )}
+          </h1>
           <p>Overview of customers, applications, disbursements and revenue</p>
         </div>
         <DashboardFilterBar filters={filters} onChange={setFilters} />

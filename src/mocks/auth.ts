@@ -1,34 +1,47 @@
-import type { AuthResponse, LoginPayload, SignupPayload, User } from '@/types/auth';
+import { ApiError } from '@/api/errors';
+import type { LoginPayload, SignupPayload, StaffLoginDto, StaffProfileDto, StaffSignupDto } from '@/types/auth';
 
-export const mockUser: User = {
-  id: 'usr_0001',
-  name: 'Super Admin',
+/** Mock data in the backend's own DTO shape, so the mapper is exercised in mock mode too. */
+export const mockStaff: StaffProfileDto = {
+  id: '00000000-0000-4000-8000-000000000001',
+  employee_id: 'EMP-001',
+  full_name: 'Super Admin',
   email: 'admin@victorytovision.in',
-  role: 'SUPER_ADMIN',
-  employeeId: 'EMP-001',
+  mobile: '9876543210',
+  status: 'ACTIVE',
+  roles: ['ADMIN'],
+  created_at: '2025-01-01T00:00:00Z',
+  last_login_at: null,
 };
 
-export function mockLogin(payload: LoginPayload): AuthResponse {
-  // Lets you exercise the error path in mock mode.
+export function mockLogin(payload: LoginPayload): StaffLoginDto {
   if (payload.password === 'wrong') {
-    throw Object.assign(new Error('Invalid credentials'), { status: 401 });
+    throw new ApiError('Incorrect email/employee ID or password.', { kind: 'http', status: 401, code: 'INVALID_CREDENTIALS', fromServer: true });
   }
-  const isEmail = payload.identifier.includes('@');
+  if (payload.password === 'pending') {
+    throw new ApiError('Your account is waiting for approval by an administrator.', { kind: 'http', status: 403, code: 'ACCOUNT_PENDING_APPROVAL', fromServer: true });
+  }
   return {
-    token: `mock.${btoa(payload.identifier)}.${Date.now()}`,
-    user: { ...mockUser, email: isEmail ? payload.identifier : mockUser.email },
+    token_type: 'Bearer',
+    token: `mock.${Date.now()}`,
+    expires_at: new Date(Date.now() + 8 * 3600_000).toISOString(),
+    session_id: '00000000-0000-4000-8000-0000000000aa',
+    user: payload.identifier.includes('@') ? { ...mockStaff, email: payload.identifier } : mockStaff,
   };
 }
 
-export function mockSignup(payload: SignupPayload): AuthResponse {
+export function mockSignup(payload: SignupPayload): StaffSignupDto {
   return {
-    token: `mock.${btoa(payload.email)}.${Date.now()}`,
     user: {
-      id: `usr_${Math.random().toString(36).slice(2, 8)}`,
-      name: payload.fullName,
+      ...mockStaff,
+      id: crypto.randomUUID?.() ?? mockStaff.id,
+      full_name: payload.fullName,
       email: payload.email,
-      role: 'ADMIN',
-      employeeId: payload.employeeId,
+      employee_id: payload.employeeId,
+      mobile: payload.mobile,
+      status: 'PENDING_APPROVAL',
+      roles: [],
     },
+    message: 'Your account is waiting for approval by an administrator. You can log in once it is approved.',
   };
 }

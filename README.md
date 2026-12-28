@@ -9,24 +9,31 @@ npm run dev            # http://localhost:5173
 npm run build          # typecheck + production build
 ```
 
-**Mock mode** (`VITE_USE_MOCKS=true`): any valid email/employee ID logs in. Use the password `wrong` to see the error state.
+Backend: https://victorytovisionbackend.onrender.com/docs. In dev, `/api/*` is proxied there by Vite.
 
-## Connecting the real APIs
+## API integration status
 
-1. Set `VITE_USE_MOCKS=false` and `VITE_API_PROXY_TARGET` to your backend (e.g. `http://localhost:8080`). The dev server proxies `/api/*` to it, so no CORS setup is needed locally.
-2. Paths live in `src/api/endpoints.ts`. Request/response shapes live in `src/types/`. Change these to match the backend contract.
-3. Each screen calls a service in `src/services/`, never `fetch` directly. One service method = one endpoint.
-4. `src/api/client.ts` handles the base URL, the `Authorization: Bearer` header, timeout, cancellation, `{ data: ... }` unwrapping and error normalization. On any 401 it signs the user out.
-
-Expected auth contract (adjust in `auth.service.ts` if it differs):
-
-| Endpoint | Body | Returns |
+| Area | Endpoints | Status |
 |---|---|---|
-| `POST /auth/login` | `{ identifier, password }` | `{ token, user }` |
-| `POST /auth/signup` | `{ fullName, email, phone, employeeId, password }` | `{ token, user }` |
-| `GET /auth/me` | — | `user` |
+| Admin auth | `POST /admin/auth/signup`, `POST /admin/auth/login`, `GET /admin/auth/me`, `POST /admin/auth/logout` | **Live** |
+| Dashboard (KPIs, charts, KYC queue, branches) | not on the backend yet | Mock data (`VITE_MOCK_DASHBOARD=true`), marked “Sample data” in the UI |
+| Staff approvals | `GET /admin/staff`, `POST /admin/staff/{id}/approve|reject` | Paths added in `endpoints.ts`, screen not built yet |
 
-Validation errors as `{ message, errors: { field: "msg" } }` are shown under the matching form fields.
+How the auth flow works:
+- **Signup** creates a `PENDING_APPROVAL` account and returns **no token**. The user sees “Request submitted” and can log in only after an ADMIN approves them.
+- **Login** stores `token` + `expires_at`. The app signs out automatically when the token expires, on any 401, and when `/me` returns 403 (suspended/closed).
+- **Errors**: the backend envelope `{ error: { code, message, details[] } }` is parsed in `src/api/client.ts`. `details[].field` messages are shown under the matching input (snake_case → form field mapping in `services/auth.mapper.ts`), and regex-pattern messages are replaced with friendly copy.
+- Login 403 (pending/rejected/suspended) and 423 (locked) show the server's message as a warning.
+
+To go live with a new domain: add its service method, then set its `VITE_MOCK_*` flag to `false`.
+
+### Production deployment: CORS
+
+The backend currently sends **no CORS headers** (`OPTIONS` preflight returns 405), so browsers on another origin cannot call it. Either:
+1. **Backend**: add FastAPI `CORSMiddleware` allowing the admin portal's domain (methods GET/POST/PUT/PATCH/DELETE/OPTIONS, headers `Authorization, Content-Type`), then set `VITE_API_BASE_URL=https://victorytovisionbackend.onrender.com/api/v1`; or
+2. **Frontend host**: rewrite `/api/*` → `https://victorytovisionbackend.onrender.com/api/*` (Vercel/Netlify/Nginx) and keep `VITE_API_BASE_URL=/api/v1`.
+
+Render's free tier sleeps when idle. The login page pings `/health` on load to start waking it, and shows a “waking up the server” hint if a request takes more than 4s.
 
 ## Error handling
 
