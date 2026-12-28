@@ -1,17 +1,18 @@
-import { Bell, ChevronDown, LogOut, Menu, Search, Settings, UserRound } from 'lucide-react';
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { Bell, ChevronDown, LogOut, Menu, Settings, UserRound } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { useAuth } from '@/context/AuthContext';
 import { initials } from '@/lib/format';
 import { primaryRoleLabel } from '@/services/auth.mapper';
+import { useTopbarTitleValue } from './TopbarTitleContext';
 import styles from './Topbar.module.css';
 
 export function Topbar({ onMenu }: { onMenu: () => void }) {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
-  const [query, setQuery] = useState('');
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
+  const pageTitle = useTopbarTitleValue();
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -27,12 +28,6 @@ export function Topbar({ onMenu }: { onMenu: () => void }) {
     };
   }, [menuOpen]);
 
-  const onSearch = (e: FormEvent) => {
-    e.preventDefault();
-    const q = query.trim();
-    if (q) navigate(`/customers?q=${encodeURIComponent(q)}`);
-  };
-
   const onLogout = async () => {
     setMenuOpen(false);
     await logout();
@@ -47,16 +42,15 @@ export function Topbar({ onMenu }: { onMenu: () => void }) {
         <Menu size={20} />
       </button>
 
-      <form className={styles.search} role="search" onSubmit={onSearch}>
-        <Search size={18} className={styles.searchIcon} aria-hidden="true" />
-        <input
-          type="search"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search by Customer ID, Application ID, Loan A/c, Contact..."
-          aria-label="Search"
-        />
-      </form>
+      {/* Optional page title set by the current page via useTopbarTitle(). */}
+      <div className={styles.pageTitle}>
+        {pageTitle && (
+          <>
+            <h1>{pageTitle.title}</h1>
+            {pageTitle.badge && <span className={styles.titleBadge}>{pageTitle.badge}</span>}
+          </>
+        )}
+      </div>
 
       <div className={styles.right}>
         <button type="button" className={styles.iconBtn} aria-label="Notifications (3 unread)">

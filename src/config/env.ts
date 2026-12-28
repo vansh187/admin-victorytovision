@@ -8,5 +8,8 @@ export const env = {
   mocks: {
     auth: flag(import.meta.env.VITE_MOCK_AUTH, false),
     dashboard: flag(import.meta.env.VITE_MOCK_DASHBOARD, true),
+    customers: flag(import.meta.env.VITE_MOCK_CUSTOMERS, false),
+    /** The dashboard's KYC Work Queue card (GET /admin/kyc/queue is live). */
+    kycQueue: flag(import.meta.env.VITE_MOCK_KYC_QUEUE, false),
   },
 } as const;

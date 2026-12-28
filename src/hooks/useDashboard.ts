@@ -1,3 +1,4 @@
+import { ApiError } from '@/api/errors';
 import { keepPreviousData, useQuery, type QueryClient } from '@tanstack/react-query';
 import { useCallback, useMemo } from 'react';
 import { useSearchParams } from 'react-router';
@@ -19,7 +20,7 @@ export const dashboardKeys = {
   summary: (f: DashboardFilters) => [...dashboardKeys.all, 'summary', f] as const,
   loanApplications: (f: DashboardFilters) => [...dashboardKeys.all, 'loan-applications', f] as const,
   disbursements: (f: DashboardFilters) => [...dashboardKeys.all, 'disbursements', f] as const,
-  kycQueue: (f: DashboardFilters) => [...dashboardKeys.all, 'kyc-queue', f] as const,
+  kycQueue: () => [...dashboardKeys.all, 'kyc-queue'] as const,
 };
 
 /** Filters live in the URL (?range=30d&branch=br-del) so views can be shared and survive refresh. */
@@ -72,8 +73,13 @@ export const useDisbursements = (f: DashboardFilters) =>
     placeholderData: keepPreviousData,
   });
 
-export const useKycQueue = (f: DashboardFilters) =>
-  useQuery({ queryKey: dashboardKeys.kycQueue(f), queryFn: ({ signal }) => dashboardService.kycQueue(f, signal), placeholderData: keepPreviousData });
+export const useKycQueue = () =>
+  useQuery({
+    queryKey: dashboardKeys.kycQueue(),
+    queryFn: ({ signal }) => dashboardService.kycQueue(signal),
+    // 403 KYC_ROLE_REQUIRED is an answer, not a failure: never retry it.
+    retry: (n, e) => !(e instanceof ApiError && e.status === 403) && n < 2 && (!(e instanceof ApiError) || e.isRetryable),
+  });
 
 /** Warm the cache right after login so the dashboard renders with data on first paint. */
 export function prefetchDashboard(client: QueryClient, f: DashboardFilters = DEFAULT_FILTERS) {
@@ -81,5 +87,5 @@ export function prefetchDashboard(client: QueryClient, f: DashboardFilters = DEF
   void client.prefetchQuery({ queryKey: dashboardKeys.summary(f), queryFn: () => dashboardService.summary(f) });
   void client.prefetchQuery({ queryKey: dashboardKeys.loanApplications(f), queryFn: () => dashboardService.loanApplications(f) });
   void client.prefetchQuery({ queryKey: dashboardKeys.disbursements(f), queryFn: () => dashboardService.disbursements(f) });
-  void client.prefetchQuery({ queryKey: dashboardKeys.kycQueue(f), queryFn: () => dashboardService.kycQueue(f) });
+  void client.prefetchQuery({ queryKey: dashboardKeys.kycQueue(), queryFn: () => dashboardService.kycQueue() });
 }

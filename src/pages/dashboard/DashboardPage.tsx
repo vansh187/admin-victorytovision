@@ -1,7 +1,7 @@
 import { env } from '@/config/env';
 import { useDashboardFilters } from '@/hooks/useDashboard';
 import { DashboardFilterBar } from './DashboardFilterBar';
-import { WidgetBoundary } from './WidgetBoundary';
+import { SectionBoundary } from '@/components/feedback/SectionBoundary';
 import { DisbursementsCard } from './widgets/DisbursementsCard';
 import { KpiGrid } from './widgets/KpiGrid';
 import { KycQueueCard } from './widgets/KycQueueCard';
@@ -30,22 +30,22 @@ export default function DashboardPage() {
         <DashboardFilterBar filters={filters} onChange={setFilters} />
       </header>
 
-      <WidgetBoundary title="Key metrics" resetKeys={resetKeys}>
+      <SectionBoundary title="Key metrics" resetKeys={resetKeys}>
         <KpiGrid filters={filters} />
-      </WidgetBoundary>
+      </SectionBoundary>
 
       <div className={styles.chartsRow}>
-        <WidgetBoundary title="Loan Applications" resetKeys={resetKeys}>
+        <SectionBoundary title="Loan Applications" resetKeys={resetKeys}>
           <LoanApplicationsCard filters={filters} />
-        </WidgetBoundary>
-        <WidgetBoundary title="Disbursements" resetKeys={resetKeys}>
+        </SectionBoundary>
+        <SectionBoundary title="Disbursements" resetKeys={resetKeys}>
           <DisbursementsCard filters={filters} />
-        </WidgetBoundary>
+        </SectionBoundary>
       </div>
 
-      <WidgetBoundary title="KYC Work Queue" resetKeys={resetKeys}>
-        <KycQueueCard filters={filters} />
-      </WidgetBoundary>
+      <SectionBoundary title="KYC Work Queue" resetKeys={resetKeys}>
+        <KycQueueCard branchFiltered={filters.branchId !== 'all'} />
+      </SectionBoundary>
     </div>
   );
 }

@@ -3,8 +3,11 @@ import { ErrorBoundary } from '@/components/feedback/ErrorBoundary';
 import { ErrorState } from '@/components/feedback/ErrorState';
 import { Card } from '@/components/ui/Card';
 
-/** Isolates a dashboard widget: if it throws while rendering, only that card shows an error. */
-export function WidgetBoundary({
+/**
+ * Isolates one section of a page (a dashboard widget, a table, a stats row):
+ * if it throws while rendering, only that section shows an error.
+ */
+export function SectionBoundary({
   title,
   resetKeys,
   className,
@@ -17,7 +20,7 @@ export function WidgetBoundary({
 }) {
   return (
     <ErrorBoundary
-      name={`widget:${title}`}
+      name={`section:${title}`}
       resetKeys={resetKeys}
       fallback={({ reset }) => (
         <Card title={title} className={className}>

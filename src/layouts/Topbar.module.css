@@ -8,18 +8,6 @@
   border-bottom: 1px solid var(--border);
 }
 .menuBtn { display: none; place-items: center; width: 38px; height: 38px; border: 1px solid var(--border); background: var(--surface); border-radius: 8px; color: var(--text-2); }
-.search {
-  flex: 1; min-width: 0; max-width: 520px; margin-left: auto;
-  display: flex; align-items: center; gap: 10px;
-  height: 40px; padding: 0 14px;
-  border: 1px solid var(--border); border-radius: 10px; background: var(--surface);
-  transition: border-color 0.15s, box-shadow 0.15s;
-}
-.search:focus-within { border-color: var(--blue-500); box-shadow: var(--focus); }
-.search input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; font-size: 13.5px; }
-.search input:focus-visible { box-shadow: none; }
-.search input::placeholder { color: var(--muted-2); }
-.searchIcon { color: var(--muted-2); flex-shrink: 0; }
 .right { display: flex; align-items: center; gap: 14px; margin-left: 12px; }
 .iconBtn { position: relative; display: grid; place-items: center; width: 40px; height: 40px; border: 0; border-radius: 10px; background: none; color: var(--text-2); }
 .iconBtn:hover { background: var(--bg); }
@@ -57,4 +45,16 @@
 @media (max-width: 640px) {
   .userText, .chevron { display: none; }
   .right { margin-left: 0; gap: 6px; }
+}
+
+/* Optional page title set by the current page (see useTopbarTitle) */
+.pageTitle { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; }
+.pageTitle h1 { font-size: 22px; font-weight: 700; letter-spacing: -0.02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.titleBadge {
+  font-size: 11.5px; font-weight: 600; padding: 3px 9px; border-radius: 999px; white-space: nowrap;
+  background: var(--amber-50); color: var(--amber-600); border: 1px solid #fde68a;
+}
+@media (max-width: 640px) {
+  .pageTitle h1 { font-size: 18px; }
+  .titleBadge { display: none; }
 }

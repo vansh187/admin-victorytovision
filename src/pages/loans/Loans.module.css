@@ -1,0 +1,5 @@
+.page { display: flex; flex-direction: column; gap: 16px; animation: fade-in 0.15s ease-out; min-width: 0; }
+.kycLink { display: inline-flex; align-items: center; gap: 3px; font-size: 12px; font-weight: 600; color: var(--blue-600); }
+.kycLink:hover { text-decoration: underline; }
+.footer { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.footer p { align-self: stretch; margin-bottom: 0; }

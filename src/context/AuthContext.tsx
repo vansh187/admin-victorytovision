@@ -40,9 +40,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [queryClient],
   );
 
-  // Any 401 from an authenticated API call ends the session.
+  // A 401 from any authenticated call ends the session; so does 403 ACCOUNT_SUSPENDED/CLOSED (with the server's message).
   useEffect(() => {
-    setUnauthorizedHandler(() => endSession(EXPIRED_MSG));
+    setUnauthorizedHandler((error) => endSession(error.isAccountBlocked && error.fromServer ? error.message : EXPIRED_MSG));
     return () => setUnauthorizedHandler(null);
   }, [endSession]);
 

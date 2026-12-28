@@ -16,7 +16,11 @@ Backend: https://victorytovisionbackend.onrender.com/docs. In dev, `/api/*` is p
 | Area | Endpoints | Status |
 |---|---|---|
 | Admin auth | `POST /admin/auth/signup`, `POST /admin/auth/login`, `GET /admin/auth/me`, `POST /admin/auth/logout` | **Live** |
-| Dashboard (KPIs, charts, KYC queue, branches) | not on the backend yet | Mock data (`VITE_MOCK_DASHBOARD=true`), marked “Sample data” in the UI |
+| Dashboard | **Live:** Total Customers and Pending KYC from `GET /admin/customers/stats`, the branch filter from `GET /admin/branches`, and the KYC Work Queue card from `GET /admin/kyc/queue`. Other KPIs and charts have no endpoints yet | Live parts are on; the rest is mock data (`VITE_MOCK_DASHBOARD=true`), marked “Sample data” |
+| Customers (list, stats, branches) | `GET /admin/customers` (`search, status, kyc_status, branch_id, sort, limit, offset ≤ 10,000`), `GET /admin/customers/stats`, `GET /admin/branches`. Handles INVALID_SEARCH, VALIDATION_FAILED (resets that filter), 503 + Retry-After (auto retry), 504/500 (manual retry), 403 ACCOUNT_SUSPENDED/CLOSED (sign out). Searches are audit-logged, so there is no prefetch and no CSV export | **Live** (`VITE_MOCK_CUSTOMERS=false`; `true` switches to sample data in the same shape) |
+| Customer profile and documents | `GET /admin/customers/{id}`, `GET /admin/customers/{customer}/documents`, `GET …/documents/{document_id}` (files fetched with the token and shown from memory, never cached; only JPEG, PNG and PDF are shown). Documents tab only for KYC_REVIEWER, TEAM_LEADER, ADMIN | **Live** |
+| KYC Work Queue and review | `GET /admin/kyc/queue`, `GET /admin/kyc/applications/{id}`, `PATCH /admin/kyc/applications/{id}/status`, `GET /admin/kyc/applications/{id}/documents/{doc}` | **Live** (`VITE_MOCK_KYC_QUEUE=false`) |
+| Loan Applications | No admin loan-applications list endpoint yet, so the screen reads `GET /admin/customers` 100 at a time and lists each customer's latest application (customers without one are left out). Search by application number, name, mobile or customer ID | **Live**, via customer search. A `GET /admin/loan-applications` endpoint would give true totals and status filters |
 | Staff approvals | `GET /admin/staff`, `POST /admin/staff/{id}/approve|reject` | Paths added in `endpoints.ts`, screen not built yet |
 
 How the auth flow works:

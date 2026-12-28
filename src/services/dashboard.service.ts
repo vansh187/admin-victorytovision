@@ -1,7 +1,9 @@
 import { api } from '@/api/client';
 import { endpoints } from '@/api/endpoints';
 import { env } from '@/config/env';
-import { mockBranches, mockDisbursements, mockKycQueue, mockLoanApplications, mockSummary } from '@/mocks/dashboard';
+import { mockDisbursements, mockLoanApplications, mockSummary } from '@/mocks/dashboard';
+import { customersService } from './customers.service';
+import { kycService } from './kyc.service';
 import type {
   Branch,
   DashboardFilters,
@@ -18,9 +20,10 @@ const toQuery = (f: DashboardFilters) => ({ range: f.range, branchId: f.branchId
  * instantly from local mock data. The backend has no dashboard endpoints yet (Dec 2026).
  */
 export const dashboardService = {
-  branches(signal?: AbortSignal): Promise<Branch[]> {
-    if (env.mocks.dashboard) return Promise.resolve(mockBranches);
-    return api.get<Branch[]>(endpoints.dashboard.branches, { signal });
+  /** GET /admin/branches (live), so the branch filter sends real branch ids to the live endpoints. */
+  async branches(signal?: AbortSignal): Promise<Branch[]> {
+    const list = await customersService.branches(signal);
+    return [{ id: 'all', name: 'All Branches' }, ...list.map((b) => ({ id: b.id, name: b.name }))];
   },
 
   summary(filters: DashboardFilters, signal?: AbortSignal): Promise<DashboardSummary> {
@@ -38,11 +41,8 @@ export const dashboardService = {
     return api.get<DisbursementsSeries>(endpoints.dashboard.disbursements, { query: toQuery(filters), signal });
   },
 
-  kycQueue(filters: DashboardFilters, signal?: AbortSignal): Promise<KycQueue> {
-    if (env.mocks.dashboard) return Promise.resolve(mockKycQueue(filters));
-    return api.get<KycQueue>(endpoints.dashboard.kycQueue, {
-      query: { ...toQuery(filters), limit: 5, sort: 'recent' },
-      signal,
-    });
+  /** GET /admin/kyc/queue (live). The queue has no branch or date filter, so it always shows the whole queue. */
+  kycQueue(signal?: AbortSignal): Promise<KycQueue> {
+    return kycService.queue({ status: 'all', page: 1, pageSize: 5 }, signal);
   },
 };

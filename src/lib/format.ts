@@ -32,12 +32,20 @@ const time = new Intl.DateTimeFormat('en-IN', { hour: '2-digit', minute: '2-digi
 
 const toDate = (d: string | Date) => (typeof d === 'string' ? new Date(d) : d);
 
-export const formatDayMonth = (d: string | Date) => dayMonth.format(toDate(d));
-export const formatDate = (d: string | Date) => dayMonthYear.format(toDate(d));
-export const formatMonthYear = (d: string | Date) => monthYear.format(toDate(d));
+/** Missing or malformed dates from the API render as an empty string instead of throwing (Intl throws on Invalid Date). */
+const safe = (fmt: Intl.DateTimeFormat) => (d: string | Date | null | undefined) => {
+  if (d === null || d === undefined || d === '') return '';
+  const date = toDate(d);
+  return Number.isNaN(date.getTime()) ? '' : fmt.format(date);
+};
+
+export const formatDayMonth = safe(dayMonth);
+export const formatDate = safe(dayMonthYear);
+export const formatMonthYear = safe(monthYear);
 
 /** "Today, 10:45 am" / "Yesterday, 4:20 pm" / "26 Mar, 9:10 am" */
-export function formatActivityTime(d: string | Date): string {
+export function formatActivityTime(d: string | Date | null | undefined): string {
+  if (d === null || d === undefined || d === '') return '';
   const date = toDate(d);
   if (Number.isNaN(date.getTime())) return '';
   const now = new Date();

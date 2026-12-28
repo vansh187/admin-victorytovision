@@ -26,8 +26,8 @@ export interface KpiMetric {
   label: string;
   value: number;
   format: 'number' | 'currency';
-  /** Percent change vs previous period, e.g. 6.8 or -12.4 */
-  changePct: number;
+  /** Percent change vs previous period, e.g. 6.8 or -12.4. Left out when the source has no comparison. */
+  changePct?: number;
   /** Optional sub-text such as "vs. prev period" */
   caption?: string;
 }
@@ -62,19 +62,4 @@ export interface DisbursementsSeries {
   points: DisbursementPoint[];
 }
 
-export type KycStatus = 'IN_REVIEW' | 'ASSIGNED' | 'CORRECTION_REQUIRED' | 'SUBMITTED' | 'APPROVED' | 'REJECTED';
-
-export interface KycQueueItem {
-  applicationId: string;
-  customerMasked: string;
-  requestedLimit: number;
-  cibilScore: number | null;
-  status: KycStatus;
-  assignedReviewer: string | null;
-  recentActivity: { at: string; message: string } | null;
-}
-
-export interface KycQueue {
-  total: number;
-  items: KycQueueItem[];
-}
+export type { KycQueue, KycQueueDto, KycQueueItem, KycQueueStatus } from './kyc';

@@ -5,6 +5,7 @@ import { ErrorState } from '@/components/feedback/ErrorState';
 import { PageSkeleton } from '@/components/feedback/PageSkeleton';
 import { Sidebar } from './Sidebar';
 import { Topbar } from './Topbar';
+import { TopbarTitleProvider } from './TopbarTitleContext';
 import styles from './AppLayout.module.css';
 
 export function AppLayout() {
@@ -12,6 +13,7 @@ export function AppLayout() {
   const { pathname } = useLocation();
 
   return (
+    <TopbarTitleProvider>
     <div className={styles.shell}>
       <Sidebar open={navOpen} onClose={() => setNavOpen(false)} />
       <div className={styles.main}>
@@ -36,5 +38,6 @@ export function AppLayout() {
         </main>
       </div>
     </div>
+    </TopbarTitleProvider>
   );
 }

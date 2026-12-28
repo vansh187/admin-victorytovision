@@ -1,0 +1,14 @@
+.bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.info { font-size: 13px; color: var(--muted); }
+.info b { color: var(--text-2); font-weight: 600; font-variant-numeric: tabular-nums; }
+.controls { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.controls > :first-child:not(button) { margin-right: 8px; }
+.btn {
+  display: grid; place-items: center; min-width: 34px; height: 34px; padding: 0 8px;
+  border: 1px solid transparent; border-radius: 8px; background: none;
+  font-size: 13px; font-weight: 600; color: var(--text-2); font-variant-numeric: tabular-nums;
+}
+.btn:hover:not(:disabled):not(.current) { background: var(--bg); border-color: var(--border); }
+.btn:disabled { color: var(--muted-2); }
+.current { background: var(--blue-600); color: #fff; }
+.gap { min-width: 20px; text-align: center; color: var(--muted-2); }

@@ -4,7 +4,7 @@ import type {
   DashboardSummary,
   DateRangeKey,
   DisbursementsSeries,
-  KycQueue,
+  KycQueueDto,
   LoanApplicationsSeries,
 } from '@/types/dashboard';
 
@@ -64,8 +64,9 @@ export function mockSummary({ range, branchId }: DashboardFilters): DashboardSum
   return {
     period: { from: iso(days[0]), to: iso(days[days.length - 1]) },
     kpis: [
-      { key: 'totalCustomers', label: 'Total Customers', value: stock(42318), format: 'number', changePct: 6.8, caption: 'vs. prev. period' },
-      { key: 'pendingKyc', label: 'Pending KYC', value: stock(1284), format: 'number', changePct: -12.4 },
+      // Total Customers and Pending KYC are replaced with live /admin/customers/stats in KpiGrid.
+      { key: 'totalCustomers', label: 'Total Customers', value: stock(42318), format: 'number' },
+      { key: 'pendingKyc', label: 'Pending KYC', value: stock(1284), format: 'number' },
       { key: 'approvedLoans', label: 'Approved Loans', value: flow(3762), format: 'number', changePct: 8.5 },
       { key: 'disbursedPrincipal', label: 'Disbursed Principal', value: flow(145_600_000), format: 'currency', changePct: 11.2 },
       { key: 'outstandingBalance', label: 'Outstanding Balance', value: stock(123_100_000), format: 'currency', changePct: 5.6 },
@@ -117,32 +118,36 @@ export function mockDisbursements({ range, branchId }: DashboardFilters): Disbur
   return { total, changePct: 11.2, points };
 }
 
-const STATUSES = ['IN_REVIEW', 'ASSIGNED', 'CORRECTION_REQUIRED', 'SUBMITTED'] as const;
-const ACTIVITIES = [
-  'Documents verified',
-  'Assigned to reviewer',
-  'PAN name mismatch',
-  'KYC documents uploaded',
-  'Aadhaar verification in progress',
-  'Bank statement requested',
-  'Video KYC scheduled',
-];
-
-export function mockKycQueue({ branchId }: Pick<DashboardFilters, 'branchId'>, limit = 5): KycQueue {
-  const rand = seeded(hashStr(`kyc-${branchId}`));
-  const total = Math.round(1284 * branchScale(branchId));
+/** Sample KYC queue in the shape of GET /admin/kyc/queue (used only when VITE_MOCK_KYC_QUEUE=true). */
+export function mockKycQueue(limit = 5): KycQueueDto {
+  const rand = seeded(hashStr('kyc-queue'));
+  const statuses = ['SUBMITTED', 'KYC_IN_REVIEW', 'KYC_REWORK'] as const;
+  const names = ['Ravi Kumar', 'Ananya Iyer', 'Farhan Sheikh', 'Pooja Patil', 'Gurpreet Gill'];
+  const counts = { SUBMITTED: 412, KYC_IN_REVIEW: 186, KYC_REWORK: 57 };
   const now = Date.now();
-  const items = Array.from({ length: Math.min(limit, total) }, (_, i) => {
-    const status = STATUSES[i % STATUSES.length];
+  const applications = Array.from({ length: limit }, (_, i) => {
+    const status = statuses[i % statuses.length]!;
+    const n = 1021 + i * 6;
     return {
-      applicationId: `APP-250328-${String(1021 + i * 6).padStart(4, '0')}`,
-      customerMasked: `+91 ${90 + Math.floor(rand() * 9)}******${String(Math.floor(rand() * 90) + 10)}`,
-      requestedLimit: Math.round((50 + rand() * 450) * 1000),
-      cibilScore: Math.round(650 + rand() * 150),
+      application_id: `9a1e0000-0000-4000-8000-${String(n).padStart(12, '0')}`,
+      application_number: `VTVLA${10_000_000 + n}`,
       status,
-      assignedReviewer: status === 'SUBMITTED' ? null : `EMP-0${String(12 + Math.floor(rand() * 12)).padStart(2, '0')}`,
-      recentActivity: { at: new Date(now - (i * 47 + 12) * 60_000).toISOString(), message: ACTIVITIES[i % ACTIVITIES.length] },
+      allowed_statuses: status === 'SUBMITTED' ? ['KYC_IN_REVIEW'] : ['KYC_APPROVED', 'KYC_REWORK', 'REJECTED'],
+      requested_amount: Math.round((50 + rand() * 450) * 1000),
+      tenure_months: 12,
+      purpose: 'PERSONAL',
+      submitted_at: new Date(now - (i + 1) * 86_400_000).toISOString(),
+      status_changed_at: new Date(now - (i * 47 + 12) * 60_000).toISOString(),
+      reviewer_name: status === 'SUBMITTED' ? null : 'Sample Reviewer',
+      documents_uploaded: 2 + Math.floor(rand() * 3),
+      applicant: {
+        user_id: `3f6c0000-0000-4000-8000-${String(n).padStart(12, '0')}`,
+        customer_id: `VTV${1_000_000 + n}`,
+        full_name: names[i % names.length]!,
+        mobile: `+91${90 + Math.floor(rand() * 9)}${String(Math.floor(rand() * 1e8)).padStart(8, '0')}`,
+        aadhaar_verified: rand() > 0.4,
+      },
     };
   });
-  return { total, items };
+  return { applications, total: counts.SUBMITTED + counts.KYC_IN_REVIEW + counts.KYC_REWORK, counts, limit, offset: 0 };
 }

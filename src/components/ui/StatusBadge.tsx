@@ -1,17 +1,16 @@
-import type { KycStatus } from '@/types/dashboard';
-import styles from './StatusBadge.module.css';
+import { Badge, type BadgeTone } from './Badge';
 
-const MAP: Record<KycStatus, { label: string; tone: keyof typeof styles }> = {
-  IN_REVIEW: { label: 'In Review', tone: 'blue' },
-  ASSIGNED: { label: 'Assigned', tone: 'amber' },
-  CORRECTION_REQUIRED: { label: 'Correction Req.', tone: 'red' },
+/** KYC queue statuses from GET /admin/kyc/queue. */
+const MAP: Record<string, { label: string; tone: BadgeTone }> = {
   SUBMITTED: { label: 'Submitted', tone: 'purple' },
-  APPROVED: { label: 'Approved', tone: 'green' },
+  KYC_IN_REVIEW: { label: 'In Review', tone: 'blue' },
+  KYC_REWORK: { label: 'Rework', tone: 'red' },
+  KYC_APPROVED: { label: 'Approved', tone: 'green' },
   REJECTED: { label: 'Rejected', tone: 'red' },
 };
 
-export function StatusBadge({ status }: { status: KycStatus }) {
+export function StatusBadge({ status }: { status: string }) {
   // Unknown statuses from the API render neutrally instead of crashing.
-  const conf = MAP[status] ?? { label: String(status).replace(/_/g, ' ').toLowerCase(), tone: 'gray' };
-  return <span className={`${styles.badge} ${styles[conf.tone]}`}>{conf.label}</span>;
+  const conf = MAP[status] ?? { label: String(status).replace(/_/g, ' ').toLowerCase(), tone: 'gray' as const };
+  return <Badge tone={conf.tone}>{conf.label}</Badge>;
 }
