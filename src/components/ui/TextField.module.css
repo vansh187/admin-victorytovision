@@ -1,0 +1,22 @@
+.field { display: flex; flex-direction: column; gap: 6px; }
+.labelRow { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.label { font-size: 13px; font-weight: 600; color: var(--text-2); }
+.control {
+  display: flex; align-items: center; gap: 10px;
+  height: 44px; padding: 0 12px;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.control:focus-within { border-color: var(--blue-500); box-shadow: var(--focus); }
+.invalid { border-color: var(--red-600); }
+.invalid:focus-within { box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.18); border-color: var(--red-600); }
+.icon { color: var(--muted-2); flex-shrink: 0; }
+.input { flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: transparent; font-size: 14px; }
+.input::placeholder { color: var(--muted-2); }
+.input:focus-visible { box-shadow: none; }
+.reveal { display: grid; place-items: center; border: 0; background: none; color: var(--muted); padding: 4px; border-radius: 6px; }
+.reveal:hover { color: var(--text); }
+.error { font-size: 12.5px; color: var(--red-600); }
+.hint { font-size: 12.5px; color: var(--muted); }

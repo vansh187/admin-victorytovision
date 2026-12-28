@@ -1,0 +1,22 @@
+.wrap { display: flex; flex-direction: column; gap: 10px; }
+.canvas { position: relative; width: 100%; }
+.canvas svg { display: block; overflow: visible; }
+.grid { stroke: #edf0f5; stroke-width: 1; }
+.guide { stroke: var(--border-strong); stroke-dasharray: 3 3; }
+.axisY { fill: var(--muted); font-size: 11px; text-anchor: end; font-variant-numeric: tabular-nums; }
+.axisX { fill: var(--muted); font-size: 11px; text-anchor: middle; }
+.legend {
+  display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 18px;
+  list-style: none; margin: 0; padding: 0; font-size: 12px; color: var(--text-2);
+}
+.legend li { display: inline-flex; align-items: center; gap: 6px; }
+.swatch { width: 10px; height: 10px; border-radius: 3px; }
+.tooltip {
+  position: absolute; transform: translate(-50%, -100%); pointer-events: none; z-index: 2;
+  background: #0f172a; color: #fff; border-radius: 8px; padding: 8px 10px; font-size: 12px;
+  box-shadow: var(--shadow-lg); min-width: 150px; animation: fade-in 0.1s ease-out;
+}
+.ttTitle { font-weight: 600; margin-bottom: 4px; color: #cbd5e1; }
+.ttRow { display: flex; align-items: center; gap: 6px; }
+.ttRow b { margin-left: auto; padding-left: 12px; font-weight: 600; }
+.dot { width: 8px; height: 8px; border-radius: 50%; }
