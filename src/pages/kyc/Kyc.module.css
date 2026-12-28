@@ -101,3 +101,14 @@
   .queueHead { padding: 8px 12px 0; }
   .tab { padding: 0 8px; }
 }
+
+/* Document checklist on the status form */
+.checklist { border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px 12px; margin: 0; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.checklist[aria-invalid='true'] { border-color: var(--red-600); }
+.checklist legend { font-size: 12.5px; font-weight: 600; color: var(--text-2); padding: 0 4px; }
+.checkHelp { font-size: 12px; color: var(--muted); margin: 0; }
+.checkRow { display: flex; align-items: flex-start; gap: 8px; font-size: 13px; color: var(--text); cursor: pointer; padding: 4px 0; }
+.checkRow input { margin-top: 2px; width: 16px; height: 16px; accent-color: var(--blue-600); flex: none; }
+.checkRow small { display: block; font-size: 11.5px; color: var(--muted); }
+.checkAll { border-bottom: 1px solid var(--border); padding-bottom: 8px; font-weight: 600; }
+.errorList { margin: 4px 0 0; padding-left: 18px; font-size: 12.5px; }

@@ -1,5 +1,6 @@
 import { ArrowLeft, BadgeCheck, CheckCircle2, FileSearch, Lock, Mail, Phone, ShieldCheck, TriangleAlert, User } from 'lucide-react';
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react';
+import { useAuth } from '@/context/AuthContext';
 import { Link, useLocation, useParams } from 'react-router';
 import { ApiError, getErrorMessage } from '@/api/errors';
 import { ErrorState } from '@/components/feedback/ErrorState';
@@ -10,7 +11,7 @@ import { isUuid, useKycApplication, useKycStatusChange } from '@/hooks/useKyc';
 import { useTopbarTitle } from '@/layouts/TopbarTitleContext';
 import { cn } from '@/lib/cn';
 import { formatActivityTime, formatDate, formatINR } from '@/lib/format';
-import { accountLabel, applicationLabel, cibilBand, formatMobile, kycLabel, pretty, reviewLabel } from '@/pages/customers/labels';
+import { accountLabel, applicationLabel, cibilBand, documentLabel, formatMobile, kycLabel, pretty, reviewLabel } from '@/pages/customers/labels';
 import { DocumentGallery } from '@/pages/customers/profile/DocumentsTab';
 import ps from '@/pages/customers/profile/Profile.module.css';
 import type { KycApplication } from '@/types/kyc';
@@ -45,13 +46,87 @@ function Verified({ at }: { at: string | null }) {
 /** The status dropdown of the API doc, as a list of choices: only the statuses the API allows for this application. */
 type Notice = { ok: boolean; text: string };
 
+const APPROVE_ROLES = ['APPROVER', 'TEAM_LEADER', 'ADMIN'];
+/** Field errors from a 422 about the document lists (the field may come as "accepted_document_ids" or "body.accepted_document_ids.0"). */
+const docFieldError = (err: unknown) =>
+  err instanceof ApiError ? err.details.find((d) => d.field && /document_ids/.test(d.field))?.message : undefined;
+
+/** Approve: tick every current document as checked (the API needs their ids). Rework: optionally pick documents to re-upload. */
+function DocumentChecklist({
+  app,
+  mode,
+  checked,
+  onToggle,
+  onAll,
+  error,
+}: {
+  app: KycApplication;
+  mode: 'approve' | 'rework';
+  checked: Set<string>;
+  onToggle: (id: string) => void;
+  onAll: (on: boolean) => void;
+  error?: string;
+}) {
+  const docs = app.documents;
+  const allOn = docs.length > 0 && docs.every((d) => checked.has(d.documentId));
+  return (
+    <fieldset className={styles.checklist} aria-invalid={error ? true : undefined}>
+      <legend>{mode === 'approve' ? 'Documents you checked' : 'Documents to upload again (optional)'}</legend>
+      <p className={styles.checkHelp}>
+        {mode === 'approve'
+          ? 'Tick each document after checking it. Exactly these versions are accepted.'
+          : 'Ticked documents are marked rejected with your reason, and the customer must upload a new file for each.'}
+      </p>
+      {docs.length === 0 ? (
+        <p className={styles.checkHelp}>No documents uploaded.</p>
+      ) : (
+        <>
+          {mode === 'approve' && docs.length > 1 && (
+            <label className={cn(styles.checkRow, styles.checkAll)}>
+              <input type="checkbox" checked={allOn} onChange={(e) => onAll(e.target.checked)} />
+              <span>I have checked all {docs.length} documents</span>
+            </label>
+          )}
+          {docs.map((d) => (
+            <label key={d.documentId} className={styles.checkRow}>
+              <input type="checkbox" checked={checked.has(d.documentId)} onChange={() => onToggle(d.documentId)} />
+              <span>
+                {documentLabel(String(d.category))}
+                <small>
+                  {d.version > 1 ? `Version ${d.version} · ` : ''}
+                  {reviewLabel(d.reviewStatus).label}
+                </small>
+              </span>
+            </label>
+          ))}
+        </>
+      )}
+      {error && (
+        <span className={styles.fieldError} role="alert">
+          {error}
+        </span>
+      )}
+    </fieldset>
+  );
+}
+
 function StatusAction({ app, onDone }: { app: KycApplication; onDone: (notice: Notice) => void }) {
   const mutation = useKycStatusChange(app.applicationId);
   const [choice, setChoice] = useState<string | null>(app.allowedStatuses.length === 1 ? app.allowedStatuses[0]! : null);
   const [reason, setReason] = useState('');
   const [reasonError, setReasonError] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
+  const [checked, setChecked] = useState<Set<string>>(() => new Set());
+  const [docError, setDocError] = useState<string | null>(null);
+  const { user } = useAuth();
   const target = choice ? targetLabel(choice) : null;
+  const approving = choice === 'KYC_APPROVED';
+  const reworking = choice === 'KYC_REWORK';
+  const canApprove = !!user?.roles.some((r) => APPROVE_ROLES.includes(String(r).toUpperCase()));
+  // Only ids of the documents shown now count: after a reload a newer version has a new id and must be ticked again.
+  const currentIds = app.documents.map((d) => d.documentId);
+  const ticked = currentIds.filter((id) => checked.has(id));
+  const approveBlocked = approving && (!canApprove || app.missing.length > 0 || app.documents.length === 0);
 
   if (app.allowedStatuses.length === 0) {
     return <p className={styles.readonly}>This application has left the KYC queue, so its KYC status can no longer be changed here.</p>;
@@ -59,11 +134,35 @@ function StatusAction({ app, onDone }: { app: KycApplication; onDone: (notice: N
 
   const error = mutation.error;
   const apiReasonError = error instanceof ApiError ? error.fieldErrors.reason?.message : undefined;
+  const apiDocError = docFieldError(error);
+  // Other field messages from a 422, shown under the general error so the reviewer can see what was wrong.
+  const otherDetails =
+    error instanceof ApiError ? error.details.filter((d) => d.message && !(d.field && (/document_ids/.test(d.field) || /reason/.test(d.field)))) : [];
+
+  const toggle = (id: string) => {
+    setChecked((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+    setDocError(null);
+    setConfirming(false);
+  };
+  const setAll = (on: boolean) => {
+    setChecked(on ? new Set(currentIds) : new Set());
+    setDocError(null);
+    setConfirming(false);
+  };
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    if (!choice || !target || mutation.isPending) return;
+    if (!choice || !target || mutation.isPending || approveBlocked) return;
     const text = reason.trim();
+    if (approving && ticked.length !== currentIds.length) {
+      setDocError(`Tick all ${currentIds.length} documents once you have checked them.`);
+      return;
+    }
     if (target.needsReason && text.length < REASON_MIN) {
       setReasonError(`Tell the customer what to fix (at least ${REASON_MIN} characters).`);
       return;
@@ -78,7 +177,12 @@ function StatusAction({ app, onDone }: { app: KycApplication; onDone: (notice: N
       return;
     }
     mutation.mutate(
-      { status: choice, reason: text || null },
+      {
+        status: choice,
+        reason: text || null,
+        acceptedDocumentIds: approving ? ticked : undefined,
+        rejectedDocumentIds: reworking ? ticked : undefined,
+      },
       {
         onSuccess: () => onDone({ ok: true, text: `${app.applicationNumber}: ${target.label.toLowerCase()} done.` }),
         // 409: someone else changed it first. The page reloads (and this form resets), so report it at page level.
@@ -108,6 +212,8 @@ function StatusAction({ app, onDone }: { app: KycApplication; onDone: (notice: N
                 setChoice(s);
                 setConfirming(false);
                 setReasonError(null);
+                setChecked(new Set());
+                setDocError(null);
                 mutation.reset();
               }}
             >
@@ -120,6 +226,32 @@ function StatusAction({ app, onDone }: { app: KycApplication; onDone: (notice: N
           );
         })}
       </div>
+
+      {approving && !canApprove && (
+        <p className={cn(styles.result, styles.resultErr)} role="note">
+          <Lock size={15} />
+          <span>Approving KYC needs the Approver, Team leader or Admin role. You can send it back for rework or reject it.</span>
+        </p>
+      )}
+      {approving && canApprove && app.missing.length > 0 && (
+        <p className={cn(styles.result, styles.resultErr)} role="note">
+          <TriangleAlert size={15} />
+          <span>
+            {app.missing.map((m) => documentLabel(String(m))).join(', ')} {app.missing.length > 1 ? 'are' : 'is'} not uploaded yet, so KYC can't be
+            approved. Send it back for rework to ask the customer for {app.missing.length > 1 ? 'them' : 'it'}.
+          </span>
+        </p>
+      )}
+      {((approving && canApprove && app.missing.length === 0) || reworking) && (
+        <DocumentChecklist
+          app={app}
+          mode={approving ? 'approve' : 'rework'}
+          checked={checked}
+          onToggle={toggle}
+          onAll={setAll}
+          error={docError ?? apiDocError}
+        />
+      )}
 
       {choice && (
         <div className={styles.field}>
@@ -151,11 +283,20 @@ function StatusAction({ app, onDone }: { app: KycApplication; onDone: (notice: N
         </div>
       )}
 
-      {error && !apiReasonError && !(error instanceof ApiError && error.status === 409) && (
-        <p className={cn(styles.result, styles.resultErr)} role="alert">
+      {error && !apiReasonError && !apiDocError && !(error instanceof ApiError && error.status === 409) && (
+        <div className={cn(styles.result, styles.resultErr)} role="alert">
           <TriangleAlert size={15} />
-          <span>{getErrorMessage(error)}</span>
-        </p>
+          <div>
+            <span>{getErrorMessage(error)}</span>
+            {otherDetails.length > 0 && (
+              <ul className={styles.errorList}>
+                {otherDetails.map((d, i) => (
+                  <li key={i}>{d.message}</li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </div>
       )}
 
       {confirming && target ? (
@@ -168,7 +309,7 @@ function StatusAction({ app, onDone }: { app: KycApplication; onDone: (notice: N
           </button>
         </div>
       ) : (
-        <button type="submit" className="btn btn-primary" disabled={!choice || mutation.isPending}>
+        <button type="submit" className="btn btn-primary" disabled={!choice || mutation.isPending || approveBlocked}>
           {mutation.isPending ? 'Saving…' : target ? target.label : 'Choose a status'}
         </button>
       )}

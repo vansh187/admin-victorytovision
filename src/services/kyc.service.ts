@@ -142,6 +142,10 @@ export const kycService = {
   /** PATCH /admin/kyc/applications/{id}/status. A reason is required for KYC_REWORK and REJECTED. */
   async changeStatus(id: string, change: KycStatusChange): Promise<KycStatusChangeDto> {
     const reason = change.reason?.trim();
-    return api.patch<KycStatusChangeDto>(endpoints.kyc.status(id), { status: change.status, reason: reason ? reason : null });
+    // The API rejects unknown fields and document ids sent with the wrong status, so only send what applies.
+    const body: Record<string, unknown> = { status: change.status, reason: reason ? reason : null };
+    if (change.status === 'KYC_APPROVED') body.accepted_document_ids = change.acceptedDocumentIds ?? [];
+    if (change.status === 'KYC_REWORK' && change.rejectedDocumentIds?.length) body.rejected_document_ids = change.rejectedDocumentIds;
+    return api.patch<KycStatusChangeDto>(endpoints.kyc.status(id), body);
   },
 };

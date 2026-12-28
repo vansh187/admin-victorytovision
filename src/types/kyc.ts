@@ -88,6 +88,10 @@ export interface KycApplication {
 export interface KycStatusChange {
   status: KycTargetStatus | string;
   reason?: string | null;
+  /** KYC_APPROVED only, and required there: the current document_id of every required document the reviewer checked. */
+  acceptedDocumentIds?: string[];
+  /** KYC_REWORK only, optional: documents the customer must upload again (marked REJECTED with the reason). */
+  rejectedDocumentIds?: string[];
 }
 
 // ---- Backend DTOs (snake_case, as in the deployed OpenAPI schema) ----
